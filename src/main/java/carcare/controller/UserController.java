@@ -11,10 +11,20 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
 import java.util.UUID;
 
+import static CarCareBackend.src.main.java.carcare.config.Cache.*;
+import static CarCareBackend.src.main.java.carcare.config.Cache.remove;
+
 public class UserController extends BaseController {
 
     private final UserService userService = new UserService();
 
+    public void evictUser(UUID id){
+        remove(cacheKey(id));
+    }
+
+    private static String cacheKey(UUID id) {
+        return "User<"+id+">";
+    }
 
     public Response register(Request request) {
         User created = userService.createUser(revertToJson(request.getBody(), User.class));
@@ -41,20 +51,30 @@ public class UserController extends BaseController {
     }
 
     public Response getMe(Request request) {
-        return responseBuilder(200, userService.getUser(request.getUserId()));
+        String key=cacheKey(request.getUserId());
+        User user=(User) getCached(key);
+        if (user==null){
+            user=userService.getUser(request.getUserId());
+            addCache(key,user);
+        }
+        return responseBuilder(200,user);
     }
 
     public Response replaceMe(Request request) {
         User replaced = userService.replaceUser(request.getUserId(), revertToJson(request.getBody(), User.class));
+        evictUser(request.getUserId());
         return responseBuilder(200, replaced);
     }
 
     public Response updateMe(Request request) {
-        return responseBuilder(200, userService.updateUser(request.getUserId(), request.getBody()));
+        User updated=userService.updateUser(request.getUserId(),request.getBody());
+        evictUser(request.getUserId());
+        return responseBuilder(200, updated);
     }
 
     public Response deleteMe(Request request) {
         userService.deleteUser(request.getUserId());
+        evictUser(request.getUserId());
         Sessions.logoutUser(request.getUserId());
         return responseBuilder(200, "User deleted successfully");
     }

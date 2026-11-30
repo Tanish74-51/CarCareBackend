@@ -8,40 +8,88 @@ import CarCareBackend.src.main.java.carcare.service.VehicleService;
 import java.util.List;
 import java.util.UUID;
 
-public class VehicleController extends BaseController {
+import static CarCareBackend.src.main.java.carcare.config.Cache.*;
 
-    private final VehicleService vehicleService = new VehicleService();
+public class
 
-    public Response getMyVehicles(Request request) {
-        List<Vehicle> data = vehicleService.getUserVehicles(request.getUserId());
-        return responseBuilder(200, data);
+
+
+
+VehicleController extends BaseController{
+
+    private static final String USER_VEHICLES="UserVehicles";
+    private static final String VEHICLE="Vehicle";
+
+    private final VehicleService vehicleService=new VehicleService();
+
+
+    private static String cacheKey(String entity,UUID id){
+        return entity+"<"+id+">";
     }
 
-    public Response getVehicle(Request request) {
+    private void evictVehicle(UUID vehicleId,UUID userId){
+        remove(cacheKey(USER_VEHICLES,userId));
+        remove(cacheKey(VEHICLE,vehicleId));
+    }
+
+    @SuppressWarnings("unchecked")
+    public Response getMyVehicles(Request request){
+        UUID userId=request.getUserId();
+        String key=cacheKey(USER_VEHICLES,userId);
+
+        List<Vehicle> vehicles=(List<Vehicle>) getCached(key);
+        if(vehicles==null){
+            vehicles=List.copyOf(vehicleService.getUserVehicles(userId));
+            addCache(key,vehicles);
+        }
+        return responseBuilder(200,vehicles);
+    }
+
+    public Response getVehicle(Request request){
         UUID id=extractId(request);
-        return responseBuilder(200, vehicleService.getVehicle(id, request.getUserId()));
+        UUID userId=request.getUserId();
+        String key=cacheKey(VEHICLE,id);
+
+        Vehicle vehicle=(Vehicle)getCached(key);
+        if(vehicle==null){
+            vehicle=vehicleService.getVehicle(id,userId);
+            addCache(key,vehicle);
+        }
+        vehicleService.requireOwner(vehicle.getOwnerId(),userId);
+        return responseBuilder(200,vehicle);
     }
 
-    public Response createVehicle(Request request) {
-        Vehicle created = vehicleService.createVehicle(revertToJson(request.getBody(), Vehicle.class), request.getUserId());
-        return responseBuilder(201, created);
+    public Response createVehicle(Request request){
+        UUID userId=request.getUserId();
+        Vehicle created=vehicleService.createVehicle(
+                revertToJson(request.getBody(),Vehicle.class),userId);
+        evictVehicle(created.getId(),userId);
+        return responseBuilder(201,created);
     }
 
-    public Response replaceVehicle(Request request) {
-        UUID id = extractId(request);
-        Vehicle replaced = vehicleService.replaceVehicle(id, revertToJson(request.getBody(), Vehicle.class), request.getUserId());
-        return responseBuilder(200, replaced);
+    public Response replaceVehicle(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        Vehicle replaced=vehicleService.replaceVehicle(
+                id,revertToJson(request.getBody(),Vehicle.class),userId);
+        evictVehicle(id,userId);
+        return responseBuilder(200,replaced);
     }
 
-    public Response updateVehicle(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, vehicleService.updateVehicle(id, request.getBody(), request.getUserId()));
+    public Response updateVehicle(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        Vehicle updated=vehicleService.updateVehicle(id,request.getBody(),userId);
+        evictVehicle(id,userId);
+        return responseBuilder(200,updated);
     }
 
-    public Response deleteVehicle(Request request) {
-        UUID id = extractId(request);
-        vehicleService.deleteVehicle(id, request.getUserId());
-        return responseBuilder(200, "Vehicle deleted successfully");
+    public Response deleteVehicle(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        vehicleService.deleteVehicle(id,userId);
+        evictVehicle(id,userId);
+        return responseBuilder(200,"Vehicle deleted successfully");
     }
 }
 

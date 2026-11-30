@@ -9,66 +9,106 @@ import CarCareBackend.src.main.java.carcare.service.AssistanceService.Assistance
 import java.util.List;
 import java.util.UUID;
 
-public class AssistanceController extends BaseController {
+import static CarCareBackend.src.main.java.carcare.config.Cache.*;
 
-    private final AssistanceService assistanceService = new AssistanceService();
+public class AssistanceController extends BaseController{
 
-    public Response getMyRequests(Request request) {
-        List<Assistance> requests = assistanceService.getAssistanceRequests(request.getUserId());
-        return responseBuilder(200, requests);
+    private static final String USER_REQUESTS="UserAssistanceRequests";
+    private static final String REQUEST="AssistanceRequest";
+
+    private final AssistanceService assistanceService=new AssistanceService();
+
+    private static String listKey(UUID userId){
+        return USER_REQUESTS+"<"+userId+">";
     }
 
-    public Response getRequest(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, assistanceService.getAssistanceDetails(id, request.getUserId()));
+    private static String requestKey(UUID requestId,UUID userId){
+        return REQUEST+"<"+userId+","+requestId+">";
     }
 
-    // creates the request; a free mechanic from the user's city and state is picked automatically
-    public Response createRequest(Request request) {
-        AssistanceDetails created = assistanceService.createAssistanceRequest(
-                revertToJson(request.getBody(), Assistance.class), request.getUserId()
-        );
-        return responseBuilder(201, created);
+    private void evictRequest(UUID requestId,UUID userId){
+        remove(listKey(userId));
+        remove(requestKey(requestId,userId));
     }
 
-    public Response replaceRequest(Request request) {
-        UUID id = extractId(request);
-        AssistanceDetails replaced = assistanceService.replaceAssistanceRequest(
-                id, revertToJson(request.getBody(), Assistance.class), request.getUserId()
-        );
-        return responseBuilder(200, replaced);
+    @SuppressWarnings("unchecked")
+    public Response getMyRequests(Request request){
+        UUID userId=request.getUserId();
+        String key=listKey(userId);
+
+        List<Assistance> requests=(List<Assistance>) getCached(key);
+        if(requests==null){
+            requests=List.copyOf(assistanceService.getAssistanceRequests(userId));
+            addCache(key,requests);
+        }
+        return responseBuilder(200,requests);
     }
 
-    public Response updateRequest(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, assistanceService.updateAssistanceRequest(id, request.getBody(), request.getUserId()));
+    public Response getRequest(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        String key=requestKey(id,userId);
+
+        AssistanceDetails details=(AssistanceDetails) getCached(key);
+        if(details==null){
+            details=assistanceService.getAssistanceDetails(id,userId);
+            addCache(key,details);
+        }
+        return responseBuilder(200,details);
     }
 
-    public Response cancelRequest(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, assistanceService.cancelAssistanceRequest(id, request.getUserId()));
+    public Response createRequest(Request request){
+        UUID userId=request.getUserId();
+        AssistanceDetails created=assistanceService.createAssistanceRequest(
+                revertToJson(request.getBody(),Assistance.class),userId);
+        remove(listKey(userId));
+        return responseBuilder(201,created);
     }
 
-    // POST /assistance-requests/{id}/complete   the customer says the job is done
-    public Response completeRequest(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, assistanceService.completeAssistanceRequest(id, request.getUserId()));
+    public Response replaceRequest(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        AssistanceDetails replaced=assistanceService.replaceAssistanceRequest(
+                id,revertToJson(request.getBody(),Assistance.class),userId);
+        evictRequest(id,userId);
+        return responseBuilder(200,replaced);
     }
 
-    // GET /assistance-requests/{id}/mechanic   which mechanic accepted
-    public Response getMechanic(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, assistanceService.getMechanic(id, request.getUserId()));
+    public Response updateRequest(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        AssistanceDetails updated=assistanceService.updateAssistanceRequest(id,request.getBody(),userId);
+        evictRequest(id,userId);
+        return responseBuilder(200,updated);
     }
 
-    // GET /admin/assistance-requests   (admin) every request, newest first
-    public Response adminList(Request request) {
-        return responseBuilder(200, assistanceService.getAllRequests());
+    public Response cancelRequest(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        AssistanceDetails cancelled=assistanceService.cancelAssistanceRequest(id,userId);
+        evictRequest(id,userId);
+        return responseBuilder(200,cancelled);
     }
 
-    // PATCH /admin/assistance-requests/{id}   (admin) status, estimatedCost, finalCost
-    public Response adminUpdate(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, assistanceService.adminUpdate(id, request.getBody()));
+    public Response completeRequest(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        AssistanceDetails completed=assistanceService.completeAssistanceRequest(id,userId);
+        evictRequest(id,userId);
+        return responseBuilder(200,completed);
+    }
+
+    public Response getMechanic(Request request){
+        UUID id=extractId(request);
+        return responseBuilder(200,assistanceService.getMechanic(id,request.getUserId()));
+    }
+
+    public Response adminList(Request request){
+        return responseBuilder(200,assistanceService.getAllRequests());
+    }
+
+    public Response adminUpdate(Request request){
+        UUID id=extractId(request);
+        return responseBuilder(200,assistanceService.adminUpdate(id,request.getBody()));
     }
 }

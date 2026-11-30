@@ -9,50 +9,93 @@ import CarCareBackend.src.main.java.carcare.service.ServiceVisitService.VisitDet
 import java.util.List;
 import java.util.UUID;
 
-public class ServiceVisitController extends BaseController {
+import static CarCareBackend.src.main.java.carcare.config.Cache.*;
 
-    private final ServiceVisitService serviceVisitService = new ServiceVisitService();
+public class ServiceVisitController extends BaseController{
 
-    public Response getMyServiceVisits(Request request) {
-        List<VisitDetails> data = serviceVisitService.getServiceVisits(request.getUserId());
-        return responseBuilder(200, data);
+    private static final String USER_VISITS="UserServiceVisits";
+    private static final String VISIT="ServiceVisit";
+
+    private final ServiceVisitService serviceVisitService=new ServiceVisitService();
+
+    private static String cacheKey(String entity,UUID id){
+        return entity+"<"+id+">";
     }
 
-    public Response getServiceVisit(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, serviceVisitService.getServiceVisitDetails(id, request.getUserId()));
+    private static String visitKey(UUID visitId,UUID userId){
+        return VISIT+"<"+userId+","+visitId+">";
     }
 
-    public Response createServiceVisit(Request request) {
-        VisitDetails created = serviceVisitService.createServiceVisit(
-                revertToJson(request.getBody(), ServiceVisit.class), request.getUserId());
-        return responseBuilder(201, created);
+    private void evictVisit(UUID visitId,UUID userId){
+        remove(cacheKey(USER_VISITS,userId));
+        remove(visitKey(visitId,userId));
     }
 
-    public Response replaceServiceVisit(Request request) {
-        UUID id = extractId(request);
-        VisitDetails replaced = serviceVisitService.replaceServiceVisit(
-                id, revertToJson(request.getBody(), ServiceVisit.class), request.getUserId());
-        return responseBuilder(200, replaced);
+    @SuppressWarnings("unchecked")
+    public Response getMyServiceVisits(Request request){
+        UUID userId=request.getUserId();
+        String key=cacheKey(USER_VISITS,userId);
+
+        List<VisitDetails> visits=(List<VisitDetails>) getCached(key);
+        if(visits==null){
+            visits=List.copyOf(serviceVisitService.getServiceVisits(userId));
+            addCache(key,visits);
+        }
+        return responseBuilder(200,visits);
     }
 
-    public Response updateServiceVisit(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, serviceVisitService.updateServiceVisit(id, request.getBody(), request.getUserId()));
+    public Response getServiceVisit(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        String key=visitKey(id,userId);
+
+        VisitDetails visit=(VisitDetails) getCached(key);
+        if(visit==null){
+            visit=serviceVisitService.getServiceVisitDetails(id,userId);
+            addCache(key,visit);
+        }
+        return responseBuilder(200,visit);
     }
 
-    public Response deleteServiceVisit(Request request) {
-        UUID id = extractId(request);
-        serviceVisitService.deleteServiceVisit(id, request.getUserId());
-        return responseBuilder(200, "Service visit deleted successfully");
+    public Response createServiceVisit(Request request){
+        UUID userId=request.getUserId();
+        VisitDetails created=serviceVisitService.createServiceVisit(
+                revertToJson(request.getBody(),ServiceVisit.class),userId);
+        remove(cacheKey(USER_VISITS,userId));
+        return responseBuilder(201,created);
     }
 
-    public Response adminList(Request request) {
-        return responseBuilder(200, serviceVisitService.getAllServiceVisits());
+    public Response replaceServiceVisit(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        VisitDetails replaced=serviceVisitService.replaceServiceVisit(
+                id,revertToJson(request.getBody(),ServiceVisit.class),userId);
+        evictVisit(id,userId);
+        return responseBuilder(200,replaced);
     }
 
-    public Response adminUpdate(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, serviceVisitService.adminUpdate(id, request.getBody()));
+    public Response updateServiceVisit(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        VisitDetails updated=serviceVisitService.updateServiceVisit(id,request.getBody(),userId);
+        evictVisit(id,userId);
+        return responseBuilder(200,updated);
+    }
+
+    public Response deleteServiceVisit(Request request){
+        UUID id=extractId(request);
+        UUID userId=request.getUserId();
+        serviceVisitService.deleteServiceVisit(id,userId);
+        evictVisit(id,userId);
+        return responseBuilder(200,"Service visit deleted successfully");
+    }
+
+    public Response adminList(Request request){
+        return responseBuilder(200,serviceVisitService.getAllServiceVisits());
+    }
+
+    public Response adminUpdate(Request request){
+        UUID id=extractId(request);
+        return responseBuilder(200,serviceVisitService.adminUpdate(id,request.getBody()));
     }
 }

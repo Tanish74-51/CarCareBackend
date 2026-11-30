@@ -38,6 +38,7 @@ public class BaseController {
         }
     }
 
+
     public HashMap<String, String> extractParameters(Request request) {
         HashMap<String, String> map = new HashMap<>();
 

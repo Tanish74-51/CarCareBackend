@@ -25,19 +25,6 @@ public class Request {
         this.userId = userId;
         this.token = token;
     }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this==o) return true;
-        if (o==null || getClass()!=o.getClass()) return false;
-        Request other=(Request) o;
-        return Objects.equals(uri, other.uri) && Objects.equals(userId, other.userId);
-    }
-    @Override
-    public int hashCode() {
-        return Objects.hash(uri,userId);
-    }
-
     public String getUri() {
         return uri;
     }

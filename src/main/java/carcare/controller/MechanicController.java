@@ -8,39 +8,72 @@ import CarCareBackend.src.main.java.carcare.service.MechanicService;
 import java.util.List;
 import java.util.UUID;
 
-public class MechanicController extends BaseController {
+import static CarCareBackend.src.main.java.carcare.config.Cache.*;
 
-    private final MechanicService mechanicService = new MechanicService();
+public class MechanicController extends BaseController{
 
-    public Response getAllMechanics(Request request) {
-        List<Mechanic> data = mechanicService.getAllMechanics();
-        return responseBuilder(200, data);
+    private static final String ALL_MECHANICS="Mechanics<all>";
+    private static final String MECHANIC="Mechanic";
+
+    private final MechanicService mechanicService=new MechanicService();
+
+    private static String mechanicKey(UUID id){
+        return MECHANIC+"<"+id+">";
     }
 
-    public Response getMechanic(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, mechanicService.getMechanic(id));
+    private void evictMechanic(UUID id){
+        remove(ALL_MECHANICS);
+        remove(mechanicKey(id));
     }
 
-    public Response createMechanic(Request request) {
-        Mechanic created = mechanicService.createMechanic(revertToJson(request.getBody(), Mechanic.class));
-        return responseBuilder(201, created);
+    @SuppressWarnings("unchecked")
+    public Response getAllMechanics(Request request){
+        List<Mechanic> mechanics=(List<Mechanic>) getCached(ALL_MECHANICS);
+        if(mechanics==null){
+            mechanics=List.copyOf(mechanicService.getAllMechanics());
+            addCache(ALL_MECHANICS,mechanics);
+        }
+        return responseBuilder(200,mechanics);
     }
 
-    public Response replaceMechanic(Request request) {
-        UUID id = extractId(request);
-        Mechanic replaced = mechanicService.replaceMechanic(id, revertToJson(request.getBody(), Mechanic.class));
-        return responseBuilder(200, replaced);
+    public Response getMechanic(Request request){
+        UUID id=extractId(request);
+        String key=mechanicKey(id);
+
+        Mechanic mechanic=(Mechanic) getCached(key);
+        if(mechanic==null){
+            mechanic=mechanicService.getMechanic(id);
+            addCache(key,mechanic);
+        }
+        return responseBuilder(200,mechanic);
     }
 
-    public Response updateMechanic(Request request) {
-        UUID id = extractId(request);
-        return responseBuilder(200, mechanicService.updateMechanic(id, request.getBody()));
+    public Response createMechanic(Request request){
+        Mechanic created=mechanicService.createMechanic(
+                revertToJson(request.getBody(),Mechanic.class));
+        remove(ALL_MECHANICS);
+        return responseBuilder(201,created);
     }
 
-    public Response deleteMechanic(Request request) {
-        UUID id = extractId(request);
+    public Response replaceMechanic(Request request){
+        UUID id=extractId(request);
+        Mechanic replaced=mechanicService.replaceMechanic(
+                id,revertToJson(request.getBody(),Mechanic.class));
+        evictMechanic(id);
+        return responseBuilder(200,replaced);
+    }
+
+    public Response updateMechanic(Request request){
+        UUID id=extractId(request);
+        Mechanic updated=mechanicService.updateMechanic(id,request.getBody());
+        evictMechanic(id);
+        return responseBuilder(200,updated);
+    }
+
+    public Response deleteMechanic(Request request){
+        UUID id=extractId(request);
         mechanicService.deleteMechanic(id);
-        return responseBuilder(200, "Mechanic deleted successfully");
+        evictMechanic(id);
+        return responseBuilder(200,"Mechanic deleted successfully");
     }
 }

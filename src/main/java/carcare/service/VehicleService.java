@@ -79,14 +79,14 @@ public class VehicleService extends BaseService {
         return vehicleRepository.getUserVehicles(userId);
     }
 
-    // a vehicle is only visible to its owner
+
     public Vehicle getVehicle(UUID id, UUID userId) {
         Vehicle vehicle = found(vehicleRepository.getVehicle(id), "Vehicle not found");
         requireOwner(vehicle.getOwnerId(), userId);
         return vehicle;
     }
 
-    // the owner is always the logged-in user, whatever the body says
+
     public Vehicle createVehicle(Vehicle vehicle, UUID userId) {
         vehicle.setId(UUID.randomUUID());
         vehicle.setOwnerId(userId);

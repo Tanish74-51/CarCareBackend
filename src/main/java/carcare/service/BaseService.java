@@ -104,7 +104,7 @@ public class BaseService {
         return Json.merge(existing, changes);
     }
 
-    protected void requireOwner(UUID ownerId, UUID userId) {
+    public void requireOwner(UUID ownerId, UUID userId) {
         if (ownerId == null || !ownerId.equals(userId)) {
             throw new SecurityException("This record belongs to another user");
         }
