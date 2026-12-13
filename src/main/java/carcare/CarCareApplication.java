@@ -8,12 +8,14 @@ public class CarCareApplication {
 
     public static void main(String[] args) throws Exception {
         Database.init();
+        new CarCareBackend.src.main.java.carcare.service.UserService().seedAdmin();
 
-        String portValue = System.getenv("PORT");
-        int port = portValue == null || portValue.isBlank() ? 8080 : Integer.parseInt(portValue.trim());
+        String portValue=System.getenv("PORT");
+        int port=(portValue==null || portValue.isBlank())?8080:Integer.parseInt(portValue.trim());
 
-        Server server = new Server(port, new Router());
+        Server server=new Server(port,new Router());
         Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
+        Runtime.getRuntime().addShutdownHook(new Thread(Database::closePool));
         server.start();
     }
 }

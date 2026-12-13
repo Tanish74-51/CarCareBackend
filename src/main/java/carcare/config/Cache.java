@@ -9,7 +9,7 @@ import java.util.concurrent.locks.ReentrantLock;
 public class Cache {
 
     private final static Lock cacheLock=new ReentrantLock();
-    private static final long TTL_SECONDS=30;
+    private static final long TTL_SECONDS=60;
     private static final int MAX_SIZE=500;
     private final static LinkedHashMap<String,ResponseNode> cache=new LinkedHashMap<>(16,0.75f,true);
 

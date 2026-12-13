@@ -11,18 +11,18 @@ import java.util.concurrent.Executors;
 
 public class Server {
     private final HttpServer server;
-    private final ExecutorService executor = Executors.newFixedThreadPool(8);
+    private final ExecutorService executor=Executors.newFixedThreadPool(8);
 
 
 
     public Server(int port, Router router) throws IOException {
 
-        String limit = System.getenv("MAX_IDLE_CONNECTIONS");
-        System.setProperty("sun.net.httpserver.maxIdleConnections", limit == null || limit.isBlank() ? "5000" : limit.trim());
+        String limit=System.getenv("MAX_IDLE_CONNECTIONS");
+        System.setProperty("sun.net.httpserver.maxIdleConnections",(limit==null || limit.isBlank())?"1000":limit.trim());
 
-        server = HttpServer.create(new InetSocketAddress(port), 0);
+        server=HttpServer.create(new InetSocketAddress(port),0);
         server.setExecutor(executor);
-        server.createContext("/", router);
+        server.createContext("/",router);
     }
 
     public void start() throws IOException {

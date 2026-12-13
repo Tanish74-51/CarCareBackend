@@ -46,7 +46,6 @@ public class UserRepository extends BaseRepository {
                 user.getRole(), user.getPasswordHash(), user.getCreatedAt(), user.getUpdatedAt());
     }
 
-    // the password, role and busy timer are deliberately not part of this UPDATE
     public void replaceUser(UUID id, User user) {
         execute("UPDATE users SET name=?, email=?, phone_number=?, address=?, city=?, state=?, created_at=?, updated_at=? WHERE id=?",
                 user.getName(), user.getEmail(), user.getPhoneNumber(), user.getAddress(), user.getCity(), user.getState(), user.getCreatedAt(), user.getUpdatedAt(), id);
@@ -56,26 +55,14 @@ public class UserRepository extends BaseRepository {
         execute("DELETE FROM users WHERE id=?", id);
     }
 
-    // emails are stored lower-case, so a plain comparison can use the UNIQUE index
     public User getUserByEmail(String email) {
         return queryOne("SELECT * FROM users WHERE email=?", this::map, email == null ? null : email.toLowerCase());
     }
 
-    // how many other users live in this city and state (to tell "nobody lives here" from "everybody is busy")
+
     public int countOthersInCityAndState(String city, String state, UUID excludedUserId) {
         return query("SELECT id FROM users WHERE LOWER(city)=LOWER(?) AND LOWER(state)=LOWER(?) AND id<>?",
                 rs -> uuid(rs, "id"), city, state, excludedUserId).size();
-    }
-
-    // other users in the same city and state who are not already busy helping somebody
-    public List<User> getFreeUsersByCityAndState(String city, String state, UUID excludedUserId) {
-        return query("SELECT * FROM users WHERE LOWER(city)=LOWER(?) AND LOWER(state)=LOWER(?) AND id<>? AND " + FREE,
-                this::map, city, state, excludedUserId, LocalDateTime.now());
-    }
-
-    // Atomic: only one caller can win a free user, so two pings never get the same helper at once.
-    public boolean markBusy(UUID id, LocalDateTime until) {
-        return execute("UPDATE users SET busy_until=? WHERE id=? AND " + FREE, until, id, LocalDateTime.now()) == 1;
     }
 
     public void markFree(UUID id) {

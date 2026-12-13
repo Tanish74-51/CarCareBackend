@@ -10,13 +10,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
-/** The small bit of JDBC every repository shares. */
+
 public abstract class BaseRepository {
 
     protected <T> List<T> query(String sql, RowMapper<T> mapper, Object... params) {
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            bind(statement, params);
+        try (Connection connection=Database.getConnection();
+             PreparedStatement statement=connection.prepareStatement(sql)) {
+            bind(statement,params);
             try (ResultSet rs = statement.executeQuery()) {
                 List<T> result = new ArrayList<>();
                 while (rs.next()) {
@@ -29,7 +29,7 @@ public abstract class BaseRepository {
         }
     }
 
-    // first row, or null when nothing matches
+
     protected <T> T queryOne(String sql, RowMapper<T> mapper, Object... params) {
         List<T> result = query(sql, mapper, params);
         return result.isEmpty() ? null : result.get(0);
@@ -41,7 +41,6 @@ public abstract class BaseRepository {
             bind(statement, params);
             return statement.executeUpdate();
         } catch (SQLIntegrityConstraintViolationException e) {
-            // duplicate email / registration number, or a link to a record that does not exist
             throw new IllegalStateException(e.getErrorCode() == 1062
                     ? "This value is already in use" : "This record conflicts with other data");
         } catch (SQLException e) {
